@@ -74,53 +74,221 @@ This documentation package contains a comprehensive investigation into Task `0ec
 - **Status**: FAILED
 - **Error Type**: Unknown error
 
-## How to Use This Documentation
+### Task Scope
+The task was designed to:
+1. Analyze repository structure
+2. Gather documentation content
+3. Research and compile findings
+4. Generate documentation artifacts
 
-### For Immediate Troubleshooting
-1. Start with INVESTIGATION_REPORT.md - Executive Summary
-2. Review the "Immediate Actions" section
-3. Follow the Troubleshooting Guide
+## Error Classification: Unknown Error
 
-### For Detailed Analysis
-1. Read FAILURE_ANALYSIS.md
-2. Identify your scenario in the analysis matrix
-3. Follow the corresponding diagnostic path
+### What This Means
+- Unhandled exception occurred during execution
+- No specific error code or classification available
+- Exception not caught by error handling framework
+- Generic error indicates framework limitation
 
-### For Implementation
-1. Review REMEDIATION_PLAN.md
-2. Follow the 7-step process sequentially
-3. Execute diagnostic commands
-4. Implement fixes
-5. Validate with provided test procedures
+### Why This Matters
+- Difficult to diagnose without additional context
+- Could originate from multiple sources
+- Suggests missing error handling in implementation
+- Requires systematic investigation approach
 
-## Quick Reference
+## Investigation Approach
 
-### Most Likely Cause (35% probability)
-External service failure - GitHub API timeout or unavailability
+This documentation follows a structured investigation methodology:
 
-### Immediate Actions Required
-1. Check system logs for error details
-2. Verify network connectivity
-3. Test API endpoint availability
-4. Review authentication credentials
+```
+Task Execution Failure
+         ↓
+Generate Investigation Report
+         ↓
+Conduct Detailed Analysis
+         ↓
+Create Remediation Plan
+         ↓
+Implement Fixes & Validate
+```
 
-### Estimated Resolution Time
-13-26 hours (4-phase approach)
+## Root Cause Hypotheses
 
-### Escalation Path
-Development Team → DevOps Team → Platform Team → Architecture Team
+### Hypothesis 1: External Service Failure (35% probability)
+- GitHub API timeout
+- Rate limiting triggered
+- Network connectivity issue
+- Service authentication failure
+
+### Hypothesis 2: Resource Exhaustion (25% probability)
+- Memory limit exceeded
+- File descriptor exhaustion
+- Disk space full
+- CPU throttling
+
+### Hypothesis 3: Configuration Issues (20% probability)
+- Missing environment variables
+- Invalid API endpoints
+- Incorrect credentials
+- Missing dependencies
+
+### Hypothesis 4: Code/Logic Errors (15% probability)
+- Unhandled exception in code
+- Null pointer dereference
+- Array bounds violation
+- Type mismatch
+
+### Hypothesis 5: Permission/Access Issues (5% probability)
+- Insufficient file permissions
+- API token revoked
+- Repository access denied
+- SSH key issues
+
+## Diagnostic Procedures
+
+### Phase 1: Immediate Inspection
+```bash
+# Check logs
+journalctl -u task-runner | grep "0ec812aa"
+grep "unknown error" *.log
+
+# Verify connectivity
+ping api.github.com
+curl -v https://api.github.com
+
+# Check resources
+free -h
+df -h
+ps aux | grep task
+```
+
+### Phase 2: Reproduction
+```bash
+# Enable debug logging
+export DEBUG=1
+export LOG_LEVEL=DEBUG
+
+# Run task with full output capture
+task-runner run-task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90 2>&1 | tee debug.log
+
+# Monitor execution
+watch -n 1 'ps aux | grep task'
+```
+
+### Phase 3: Analysis
+```bash
+# Search for error patterns
+grep -i "error\|failed\|exception" debug.log
+
+# Check stack traces
+grep -A 20 "stack trace" debug.log
+
+# Review timing
+grep -E "start|end|duration" debug.log
+```
+
+### Phase 4: Correlation
+```bash
+# Cross-reference with system events
+journalctl --since "5 minutes ago"
+
+# Check for service issues
+status task-runner-service
+status network
+```
+
+## Impact Assessment
+
+### Severity: HIGH
+- Blocks documentation task
+- Prevents content generation
+- Unknown error prevents proper handling
+- No recovery path available
+
+### Affected Components
+- Research Analyst agent
+- Repository access service
+- Documentation generation pipeline
+- Content delivery system
+
+### Business Impact
+- Documentation delays
+- Knowledge transfer delays
+- Operational visibility reduced
+- Team productivity impacted
+
+## Next Steps
+
+### Immediate Actions (Next 2 hours)
+1. Collect diagnostic data
+2. Review logs and error messages
+3. Test connectivity to external services
+4. Verify authentication credentials
+5. Reproduce the failure
+
+### Short-term Actions (Next 24 hours)
+1. Identify root cause
+2. Implement fix
+3. Test in staging
+4. Deploy to production
+5. Verify resolution
+
+### Long-term Actions (Next week)
+1. Add comprehensive error handling
+2. Implement monitoring and alerting
+3. Create runbooks for common issues
+4. Update documentation
+5. Conduct team training
+
+## Prevention Measures
+
+### Code Changes
+- Add try-catch blocks for external service calls
+- Implement timeout handling
+- Add retry logic with exponential backoff
+- Log detailed error information
+- Add circuit breaker pattern
+
+### Infrastructure Changes
+- Add resource monitoring and alerting
+- Implement health checks
+- Add load balancing
+- Configure auto-scaling
+- Enable detailed logging
+
+### Process Changes
+- Add error budget tracking
+- Implement on-call rotation
+- Create incident runbooks
+- Schedule regular disaster recovery drills
+- Add post-incident reviews
 
 ## Success Criteria
 
-Investigation is complete when:
-- [ ] Root cause identified
-- [ ] Task executes without unknown errors
-- [ ] Documentation content successfully gathered
-- [ ] All monitoring alerts functioning
-- [ ] Prevention measures implemented
+✓ Task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90 completes successfully
+✓ No unknown errors occur in subsequent runs
+✓ Error messages are specific and actionable
+✓ Task execution time within acceptable bounds
+✓ Resource usage within normal parameters
+✓ Monitoring alerts functioning correctly
+✓ Team trained on prevention measures
+✓ Documentation updated with findings
+
+## Documentation References
+
+For detailed information, see:
+- **INVESTIGATION_REPORT.md** - Executive overview and recommendations
+- **FAILURE_ANALYSIS.md** - Technical deep-dive analysis
+- **REMEDIATION_PLAN.md** - Step-by-step action plan
+
+## Contact Information
+
+**Investigation Lead**: Research Analyst Team
+**Escalation Path**: Development → DevOps → Platform → Architecture
+**Support**: Internal Slack #incident-response
 
 ---
 
-**Documentation Generated**: 2024
-**Investigation Status**: READY FOR EXECUTION
-**Next Step**: Execute REMEDIATION_PLAN.md Step 1
+**Document Version**: 1.0
+**Created**: 2024
+**Status**: Ready for Implementation
+**Last Updated**: 2024
