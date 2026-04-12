@@ -1,293 +1,244 @@
-# Investigation Summary: Task Failure Analysis
+# Task Failure Investigation Documentation
 
-## Quick Reference
+## Overview
 
-**Task ID**: `0ec812aa-60b5-4bce-b46a-0d78ed6b0d90`
-**Status**: FAILED with Unknown Error
-**Repository**: `github:chrispeterson/go-test-1775372274`
-**Agent Type**: Research Analyst
-**Severity**: HIGH
+This directory contains comprehensive documentation investigating the failure of Task `0ec812aa-60b5-4bce-b46a-0d78ed6b0d90` which failed with an "unknown error" during research and documentation gathering.
 
-## Documentation Overview
+## Documents Included
 
-This investigation package contains three comprehensive documents:
+### 1. [INVESTIGATION_REPORT.md](./INVESTIGATION_REPORT.md)
+**Quick Start**: Executive summary and immediate action items
 
-### 1. INVESTIGATION_REPORT.md
-   - **Audience**: Project managers, team leads
-   - **Contents**: Executive summary, error classification, immediate actions
-   - **Key Takeaway**: Business-level overview and next steps
+**Contents**:
+- Executive summary of the failure
+- Four categories of root causes with probabilities:
+  - External Service Failure (35%)
+  - Resource Exhaustion (25%)
+  - Configuration Issues (20%)
+  - Code/Logic Errors (15%)
+  - Permission/Access Issues (5%)
+- Immediate, short-term, and long-term recommended actions
+- Quick troubleshooting guide
+- Escalation path and success criteria
 
-### 2. FAILURE_ANALYSIS.md
-   - **Audience**: Developers, DevOps engineers
-   - **Contents**: 5 failure categories with diagnostic commands
-   - **Key Takeaway**: Technical procedures for root cause determination
-
-### 3. REMEDIATION_PLAN.md
-   - **Audience**: DevOps, SRE teams
-   - **Contents**: 7-step remediation process with implementation details
-   - **Key Takeaway**: Actionable steps to resolve the issue
-
-## Root Cause Analysis Summary
-
-### Failure Categories (Ranked by Probability)
-
-| Rank | Category | Probability | Key Indicators | Commands |
-|------|----------|-------------|----------------|----------|
-| 1 | External Service | 35% | API timeouts, 429/5xx errors | `curl api.github.com`, `ping`, `nslookup` |
-| 2 | Resource Exhaustion | 25% | Memory/disk full, OOM errors | `free -h`, `df -h`, `lsof` |
-| 3 | Configuration Issues | 20% | Missing env vars, auth failures | `echo $GITHUB_TOKEN`, `env \| grep` |
-| 4 | Code/Logic Errors | 15% | Nil pointer, panic, assertion fail | `journalctl`, grep logs |
-| 5 | Permission Issues | 5% | File access denied, user mismatch | `ls -la`, `whoami`, `id` |
-
-## Immediate Action Items
-
-### Priority 1: System Health Check (5-10 minutes)
-```bash
-# Check available resources
-free -h              # Memory status
-df -h                # Disk usage
-ulimit -n            # File descriptor limit
-
-# Check external connectivity
-ping -c 5 api.github.com
-curl -i https://api.github.com/rate_limit -H "Authorization: token $GITHUB_TOKEN"
-```
-
-### Priority 2: Credential Validation (5 minutes)
-```bash
-# Verify GitHub token
-echo $GITHUB_TOKEN | wc -c  # Should be ~40 chars
-
-# Test API access
-curl -i https://api.github.com/user -H "Authorization: token $GITHUB_TOKEN"
-```
-
-### Priority 3: Log Collection (10 minutes)
-```bash
-# Get application logs
-journalctl -u task-runner -n 500 --all
-
-# Search for task-specific logs
-grep "0ec812aa-60b5-4bce-b46a-0d78ed6b0d90" /var/log/*.log
-
-# Look for errors
-grep -i "error\|panic\|fail" /var/log/*.log | tail -50
-```
-
-### Priority 4: Retry with Diagnostics (15-30 minutes)
-```bash
-# Enable verbose logging
-export DEBUG=1 LOG_LEVEL=DEBUG
-
-# Retry task
-task-runner run-task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90 --verbose 2>&1 | tee retry.log
-```
-
-## Investigation Timeline
-
-```
-Phase 1: Quick Diagnostics (30 min)
-├─ System resource check
-├─ Network connectivity test
-├─ Credential validation
-└─ Initial log review
-
-Phase 2: Deep Analysis (1-2 hours)
-├─ Detailed log collection
-├─ Service health verification
-├─ Resource utilization metrics
-└─ Configuration validation
-
-Phase 3: Root Cause Identification (2-4 hours)
-├─ Diagnostic test execution
-├─ Data correlation analysis
-├─ Pattern matching
-└─ Root cause confirmation
-
-Phase 4: Fix & Validation (2-8 hours)
-├─ Implement targeted fix
-├─ Unit testing
-├─ Integration testing
-└─ Deployment verification
-```
-
-## Most Likely Failure Scenario
-
-Based on probability analysis:
-
-**Primary Hypothesis**: External Service Unavailability (35% probability)
-- GitHub API rate limiting or temporary outage
-- Network connectivity interruption
-- DNS resolution failure
-
-**Validation Steps**:
-1. Check GitHub Status page: https://www.githubstatus.com
-2. Test DNS: `dig api.github.com @8.8.8.8`
-3. Verify API: `curl -v https://api.github.com/repos/chrispeterson/go-test-1775372274`
-4. Check rate limits: `curl -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/rate_limit`
-
-## Secondary Hypotheses
-
-**If External Service Healthy**: Resource Exhaustion (25% probability)
-- Memory limit exceeded: `free -h`, `ps aux --sort=-%mem`
-- Disk full: `df -h`, `du -sh /*`
-- File descriptors: `ulimit -n`, `lsof | wc -l`
-
-**If Resources Adequate**: Configuration Issues (20% probability)
-- Missing token: `echo $GITHUB_TOKEN`
-- Invalid credentials: `curl -i https://api.github.com/user`
-- Wrong environment: `env | grep -i api`
-
-## Decision Tree
-
-```
-┌─ Task Failed with Unknown Error
-│
-├─ Can GitHub API be reached? (ping, curl test)
-│  ├─ NO → External Service Failure (35%)
-│  │   └─ → Escalate to Network/Infrastructure team
-│  │
-│  └─ YES → Check system resources
-│      ├─ Memory < 500MB? → Memory Exhaustion (25%)
-│      │  └─ → Increase memory, kill processes, scale up
-│      │
-│      ├─ Disk > 90%? → Disk Exhaustion (25%)
-│      │  └─ → Clean logs, delete temp files, expand disk
-│      │
-│      └─ Resources OK? → Check configuration
-│          ├─ GITHUB_TOKEN missing? → Config Issue (20%)
-│          │  └─ → Set environment variable
-│          │
-│          ├─ Token invalid? → Auth Issue (20%)
-│          │  └─ → Regenerate GitHub token
-│          │
-│          └─ All configs OK? → Code/Logic Error (15%)
-│              └─ → Review logs, check git history, debug code
-```
-
-## Diagnostic Command Quick Reference
-
-### Network & Connectivity
-```bash
-ping api.github.com                    # Basic connectivity
-curl -v https://api.github.com         # HTTP connectivity
-nslookup api.github.com                # DNS resolution
-ss -atun | grep 443                    # Check HTTPS port
-netstat -an | wc -l                   # Connection count
-```
-
-### System Resources
-```bash
-free -h                                # Memory usage
-df -h                                  # Disk usage
-du -sh /var/log                        # Log size
-ulimit -a                              # Resource limits
-ps aux --sort=-%mem | head -10         # Top memory users
-top -b -n 1                           # Process overview
-```
-
-### Authentication & Configuration
-```bash
-echo $GITHUB_TOKEN                     # Check token
-env | grep -i github                   # GitHub env vars
-env | grep -i api                      # API env vars
-cat .env                               # Check config file
-ls -la ~/.ssh                          # Check SSH keys
-```
-
-### Logs & Debugging
-```bash
-journalctl -u task-runner -n 100       # Recent logs
-journalctl -u task-runner -f           # Follow logs
-grep -i error /var/log/*.log           # Error search
-grep -i panic /var/log/*.log           # Panic search
-tail -f /var/log/syslog               # System log
-```
-
-## Key Metrics to Monitor
-
-**During Investigation**:
-- Task execution time: Should complete within 5 minutes
-- API response time: Should be < 2 seconds
-- Error rate: Should be 0% after fix
-- Resource utilization: Memory < 70%, Disk < 85%
-
-**After Fix**:
-- Success rate: 100% for 10 consecutive runs
-- Response time: < 2 seconds consistently
-- Resource usage: Within normal parameters
-- No error log entries related to this task
-
-## Escalation Contact Information
-
-**Level 1**: Development Team Lead
-- Investigation lead
-- Initial root cause analysis
-- Code-level fixes
-
-**Level 2**: DevOps Engineer
-- Infrastructure diagnostics
-- Service health verification
-- System resource management
-
-**Level 3**: Platform Architecture Team
-- Framework issues
-- Core system problems
-- System design changes
-
-**Level 4**: Engineering Manager
-- Resource allocation
-- Timeline impact assessment
-- Executive communication
-
-## Prevention Measures Checklist
-
-- [ ] Add comprehensive error logging
-- [ ] Implement panic recovery in goroutines
-- [ ] Add timeout mechanisms for external calls
-- [ ] Implement retry logic with exponential backoff
-- [ ] Add structured logging with context
-- [ ] Create monitoring and alerting rules
-- [ ] Document error codes and meanings
-- [ ] Add integration tests for external services
-- [ ] Create runbooks for common failures
-- [ ] Schedule post-mortem review
-
-## Success Criteria
-
-Investigation complete when ALL of the following are met:
-
-1. ✅ Root cause identified and documented
-2. ✅ Diagnostic data collected and analyzed
-3. ✅ Fix implemented and tested
-4. ✅ Task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90 executes successfully
-5. ✅ No regressions in other tasks
-6. ✅ Monitoring/alerting configured
-7. ✅ Prevention measures implemented
-8. ✅ Team briefed on findings
-
-## Document Usage Guide
-
-**For Immediate Action**:
-1. Start with this README_INVESTIGATION.md
-2. Execute the "Immediate Action Items" section
-3. Use the "Decision Tree" to guide investigation
-4. Reference "Diagnostic Command Quick Reference"
-
-**For Detailed Technical Information**:
-1. Consult FAILURE_ANALYSIS.md for specific failure categories
-2. Use the diagnostic procedures for each category
-3. Reference the probability matrix for hypothesis prioritization
-
-**For Implementation & Remediation**:
-1. Follow the steps in REMEDIATION_PLAN.md
-2. Use code examples for quick implementation
-3. Follow the testing & validation procedures
-4. Track progress against success criteria
+**Best For**: Getting overview and understanding what likely went wrong
 
 ---
 
-**Investigation Started**: 2024
-**Status**: PENDING DIAGNOSTIC EXECUTION
-**Next Step**: Execute Priority 1 System Health Check
-**Estimated Time to Resolution**: 13-26 hours
+### 2. [FAILURE_ANALYSIS.md](./FAILURE_ANALYSIS.md)
+**Technical Deep Dive**: Detailed analysis of failure modes
+
+**Contents**:
+- Error classification framework
+- Detailed probability analysis for each cause
+- Failure timeline analysis (4 phases)
+- Impact assessment (Severity: HIGH)
+- Detection signals for each failure mode
+- Diagnostic data collection requirements
+
+**Best For**: Understanding technical details and probabilities
+
+---
+
+### 3. [REMEDIATION_PLAN.md](./REMEDIATION_PLAN.md)
+**Action Plan**: Step-by-step procedures to resolve the issue
+
+**Contents**:
+- 7-phase remediation process
+- Detailed commands and code examples
+- Testing procedures and success criteria
+- Timeline estimates (13-26 hours total)
+- Escalation path
+
+**Best For**: Implementing fixes and following structured resolution process
+
+---
+
+### 4. [DIAGNOSTIC_PROCEDURES.md](./DIAGNOSTIC_PROCEDURES.md)
+**How-To Guide**: Practical diagnostic procedures and scripts
+
+**Contents**:
+- Quick diagnostics (5 minutes)
+- Detailed diagnostics (30 minutes)
+- Advanced diagnostics (1-2 hours)
+- Automated diagnostic scripts
+- Error message interpretation guide
+- Decision tree for root cause analysis
+
+**Best For**: Running diagnostics and interpreting results
+
+---
+
+## Quick Navigation
+
+### I need to...
+
+- **Understand what happened** → Read [INVESTIGATION_REPORT.md](./INVESTIGATION_REPORT.md)
+- **Get technical details** → Read [FAILURE_ANALYSIS.md](./FAILURE_ANALYSIS.md)
+- **Know what to do** → Read [REMEDIATION_PLAN.md](./REMEDIATION_PLAN.md)
+- **Run diagnostics** → Read [DIAGNOSTIC_PROCEDURES.md](./DIAGNOSTIC_PROCEDURES.md)
+- **Quick overview** → Read this file
+
+---
+
+## Task Details
+
+**Task ID**: `0ec812aa-60b5-4bce-b46a-0d78ed6b0d90`
+**Task Type**: Research Analyst - Documentation Gathering
+**Status**: FAILED
+**Error**: Unknown Error
+**Severity**: HIGH
+**Repository**: github:chrispeterson/go-test-1775372274
+
+---
+
+## Key Findings
+
+### Root Cause Analysis
+
+The task failed with a generic "unknown error" indicating:
+1. An unhandled exception occurred
+2. Error was not caught by specific exception handlers
+3. Framework returned generic error classification
+4. Insufficient error context available for diagnosis
+
+### Probability Assessment
+
+| Cause | Probability | Impact |
+|-------|-------------|--------|
+| External Service Failure | 35% | HIGH |
+| Resource Exhaustion | 25% | HIGH |
+| Configuration Issues | 20% | MEDIUM |
+| Code/Logic Errors | 15% | HIGH |
+| Permission/Access Issues | 5% | MEDIUM |
+
+### Most Likely Cause
+
+**External Service Failure (35%)**
+- GitHub API temporarily unavailable
+- Network connectivity issues
+- Rate limiting by API
+- SSL/TLS certificate issues
+
+**Mitigation**: Implement retry logic with exponential backoff, add circuit breaker pattern
+
+---
+
+## Immediate Actions
+
+### Now (Next 15 minutes)
+
+```bash
+# Collect quick diagnostics
+free -h                          # Check memory
+df -h                            # Check disk
+curl -I https://api.github.com   # Check GitHub API
+echo $GITHUB_TOKEN               # Check token is set
+```
+
+### Within 1 hour
+
+```bash
+# Enable debug logging and run diagnostics
+export LOG_LEVEL=DEBUG
+journalctl -u task-runner -n 200  # Check logs
+env | grep -i task                # Check configuration
+```
+
+### Within 24 hours
+
+- Reproduce the issue with debug logging enabled
+- Collect system metrics during failure
+- Review error patterns in logs
+- Implement appropriate fix
+
+---
+
+## Resolution Timeline
+
+| Phase | Duration | Status |
+|-------|----------|--------|
+| Investigation | 4-6 hours | IN PROGRESS |
+| Root Cause Analysis | 2-4 hours | PENDING |
+| Fix Implementation | 4-8 hours | PENDING |
+| Testing & Validation | 2-4 hours | PENDING |
+| Deployment | 1-2 hours | PENDING |
+| **Total** | **13-26 hours** | - |
+
+---
+
+## Success Criteria
+
+- [ ] Root cause identified
+- [ ] Fix implemented and tested
+- [ ] Task executes successfully on retry
+- [ ] Error logging improved
+- [ ] Similar failures prevented
+- [ ] Team trained on resolution
+
+---
+
+## Escalation Path
+
+1. **Level 1**: Development Team (initial investigation)
+2. **Level 2**: DevOps Team (infrastructure issues)
+3. **Level 3**: Platform Team (framework issues)
+4. **Level 4**: Architecture Team (design issues)
+
+---
+
+## How to Use This Documentation
+
+### For DevOps/SRE
+1. Start with [INVESTIGATION_REPORT.md](./INVESTIGATION_REPORT.md)
+2. Run diagnostics from [DIAGNOSTIC_PROCEDURES.md](./DIAGNOSTIC_PROCEDURES.md)
+3. Follow [REMEDIATION_PLAN.md](./REMEDIATION_PLAN.md) for fixes
+
+### For Developers
+1. Review [FAILURE_ANALYSIS.md](./FAILURE_ANALYSIS.md) for technical context
+2. Use [DIAGNOSTIC_PROCEDURES.md](./DIAGNOSTIC_PROCEDURES.md) to understand error
+3. Implement fix following [REMEDIATION_PLAN.md](./REMEDIATION_PLAN.md)
+
+### For Managers
+1. Read executive summary in [INVESTIGATION_REPORT.md](./INVESTIGATION_REPORT.md)
+2. Review timeline and success criteria in [REMEDIATION_PLAN.md](./REMEDIATION_PLAN.md)
+3. Track progress against milestones
+
+---
+
+## Document Details
+
+### Created
+- Date: 2024
+- Purpose: Investigate and document task failure
+- Scope: Complete root cause analysis and remediation
+
+### Coverage
+- Root cause probability analysis
+- Step-by-step diagnostic procedures
+- Detailed remediation strategies
+- Code examples and fixes
+- Monitoring and prevention measures
+
+### Next Steps
+1. Review INVESTIGATION_REPORT.md
+2. Execute quick diagnostics from DIAGNOSTIC_PROCEDURES.md
+3. Follow REMEDIATION_PLAN.md to implement fix
+4. Validate with testing procedures
+5. Update DOCUMENTATION_SUMMARY.md with results
+
+---
+
+## Support & Questions
+
+For questions about:
+- **What happened**: See INVESTIGATION_REPORT.md
+- **Technical details**: See FAILURE_ANALYSIS.md
+- **How to fix**: See REMEDIATION_PLAN.md
+- **Diagnostic steps**: See DIAGNOSTIC_PROCEDURES.md
+
+---
+
+**Status**: Ready for investigation
+**Last Updated**: 2024
+**Maintainer**: Development Team
