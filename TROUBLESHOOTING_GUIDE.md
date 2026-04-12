@@ -1,452 +1,359 @@
-# Troubleshooting Guide: Task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90
+# Troubleshooting Guide for Task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90
 
 ## Quick Diagnosis Flowchart
 
 ```
-Task Failed with "unknown error"
-        ↓
-    START HERE
-        ↓
-┌─────────────────────────────────┐
-│ Check System Resources          │
-│ • Memory: free -h               │
-│ • Disk: df -h                   │
-│ • Load: uptime                  │
-└─────────┬───────────────────────┘
-          ↓
-     Resources OK?
-     ├─ NO → Go to "Resource Exhaustion" section
-     └─ YES → Continue
-          ↓
-┌─────────────────────────────────┐
-│ Check Network Connectivity      │
-│ • curl https://api.github.com   │
-│ • nslookup api.github.com       │
-│ • ping api.github.com           │
-└─────────┬───────────────────────┘
-          ↓
-     Network OK?
-     ├─ NO → Go to "Network Issues" section
-     └─ YES → Continue
-          ↓
-┌─────────────────────────────────┐
-│ Check Configuration             │
-│ • echo $GITHUB_TOKEN            │
-│ • cat ~/.github/config          │
-│ • env | grep -i github          │
-└─────────┬───────────────────────┘
-          ↓
-     Config OK?
-     ├─ NO → Go to "Configuration Issues" section
-     └─ YES → Continue
-          ↓
-┌─────────────────────────────────┐
-│ Review Application Logs         │
-│ • journalctl -u task-runner     │
-│ • grep "ERROR\|FATAL" *.log     │
-│ • tail -f /var/log/task-*.log   │
-└─────────┬───────────────────────┘
-          ↓
-     Errors Found?
-     ├─ YES → Go to "Log Analysis" section
-     └─ NO → Go to "Advanced Debugging" section
+Task Failed with Unknown Error
+        │
+        ├─→ Check System Resources
+        │   ├─ Memory available? → YES → Continue
+        │   ├─ Disk space available? → YES → Continue
+        │   └─ File descriptors available? → YES → Continue
+        │       └─ NO → Resource Exhaustion Issue
+        │
+        ├─→ Check Network Connectivity
+        │   ├─ Ping api.github.com → YES → Continue
+        │   ├─ DNS resolution works? → YES → Continue
+        │   └─ GitHub API accessible? → YES → Continue
+        │       └─ NO → Network/Connectivity Issue
+        │
+        ├─→ Check Authentication
+        │   ├─ GITHUB_TOKEN set? → YES → Continue
+        │   ├─ Token valid? → YES → Continue
+        │   └─ Token not expired? → YES → Continue
+        │       └─ NO → Authentication Issue
+        │
+        └─→ Check Configuration
+            ├─ All env vars set? → YES → Continue
+            ├─ Config files readable? → YES → Continue
+            └─ Permissions correct? → YES → Continue
+                └─ NO → Configuration Issue
 ```
 
----
+## Diagnostic Commands by Symptom
 
-## Section 1: Resource Exhaustion
+### Symptom 1: Task Hangs or Times Out
 
-### Memory Exhaustion
+**Root Cause**: Likely network or resource issue
 
-**Symptoms**:
-- `free -h` shows < 100MB available
-- `ps aux` shows task process using >80% memory
-- `/var/log/syslog` contains "Out of memory"
-
-**Quick Fix**:
+**Diagnostic Steps**:
 ```bash
-# Check current memory usage
+# 1. Check if process is still running
+ps aux | grep task-runner
+jobs -l
+
+# 2. Test network connectivity
+ping -c 5 api.github.com
+curl -v --connect-timeout 5 https://api.github.com
+
+# 3. Check for zombie processes
+ps aux | grep Z
+
+# 4. Monitor system resources
+watch -n 1 'free -h && df -h | head -3'
+
+# 5. Check for strace to see what's happening
+strace -p $(pgrep -f task-runner) 2>&1 | tail -50
+
+# 6. Check for network issues
+netstat -an | grep ESTABLISHED | wc -l
+ss -atun | grep CLOSE_WAIT
+```
+
+**Recovery**:
+- Kill hung process: `pkill -f task-runner`
+- Increase timeout: `export TASK_TIMEOUT=300`
+- Retry with exponential backoff
+
+### Symptom 2: Out of Memory Error
+
+**Root Cause**: Insufficient memory for task execution
+
+**Diagnostic Steps**:
+```bash
+# 1. Check available memory
 free -h
+free -m | awk '/^Mem:/ {print $3 "/" $2}'
+
+# 2. Identify memory hogs
 ps aux --sort=-%mem | head -10
 
-# Identify memory hogs
-top -b -n 1 | head -20
+# 3. Check task process memory
+ps aux | grep task-runner
+cat /proc/$(pgrep -f task-runner)/status | grep VmRSS
 
-# If task process is hung
-kill -9 <task_pid>
+# 4. Monitor memory during execution
+watch -n 1 'free -h && ps aux | grep task-runner | grep -v grep'
 
-# Clear caches safely
-sync && echo 3 > /proc/sys/vm/drop_caches
-
-# Check for memory leaks
-valgrind --leak-check=full --show-leak-kinds=all <task_binary>
+# 5. Check for memory leaks
+valgrind --leak-check=full task-runner ...
 ```
 
-**Resolution**:
-1. Increase system memory allocation
-2. Optimize task code for memory efficiency
-3. Implement streaming instead of loading entire files
-4. Add memory limits to prevent runaway processes
+**Recovery**:
+- Free up memory: `sync && echo 3 > /proc/sys/vm/drop_caches`
+- Kill unnecessary processes
+- Increase available memory or split task
+- Enable memory swap: `swapon /swapfile`
 
-### File Descriptor Exhaustion
+### Symptom 3: "Too many open files" Error
 
-**Symptoms**:
-- Error: "Too many open files"
-- `lsof | wc -l` approaches system limit
-- Task cannot open new files or connections
+**Root Cause**: File descriptor limit reached
 
-**Quick Fix**:
+**Diagnostic Steps**:
 ```bash
-# Check current limits
+# 1. Check current limit
 ulimit -n
-ulimit -a
 
-# Find process with most open files
-lsof | cut -d' ' -f1 | sort | uniq -c | sort -rn | head
+# 2. Check system-wide limit
+cat /proc/sys/fs/file-max
 
-# Check specific process
-lsof -p <pid> | wc -l
+# 3. Count open files for process
+lsof -p $(pgrep -f task-runner) | wc -l
 
-# List open files for task
-lsof -p <task_pid> | head -20
+# 4. List all open files
+lsof | grep task-runner
+
+# 5. Check for unclosed connections
+lsof | grep IPv4 | wc -l
 ```
 
-**Resolution**:
-1. Increase file descriptor limit: `ulimit -n 65536`
-2. Ensure proper file handle cleanup in code
-3. Use connection pooling for database connections
-4. Implement resource cleanup with defer statements
+**Recovery**:
+- Increase limit: `ulimit -n 65536`
+- Systemd service: Add `LimitNOFILE=65536` to service file
+- Permanent: Edit `/etc/security/limits.conf`
+- Restart task
 
-### Disk Space Exhaustion
+### Symptom 4: Authentication Failed (401/403)
 
-**Symptoms**:
-- `df -h` shows 100% usage
-- Write operations failing with "No space left"
-- Logs not rotating properly
+**Root Cause**: Invalid or missing GitHub credentials
 
-**Quick Fix**:
+**Diagnostic Steps**:
 ```bash
-# Check disk usage
-df -h
+# 1. Check token is set
+echo $GITHUB_TOKEN
+echo ${GITHUB_TOKEN:0:10}...  # Show first 10 chars
 
-# Find largest directories
-du -sh /* | sort -rh | head -10
+# 2. Verify token format
+echo $GITHUB_TOKEN | wc -c  # Should be ~41 chars for classic token
 
-# Find large log files
-find /var/log -type f -size +100M
-
-# Clean old logs
-rm -f /var/log/task-runner-*.log.*.gz
-
-# Archive old logs
-gzip /var/log/task-runner-*.log
-```
-
-**Resolution**:
-1. Implement log rotation (logrotate)
-2. Clean up temporary files regularly
-3. Monitor disk usage with alerts
-4. Increase disk allocation in production
-
----
-
-## Section 2: Network Issues
-
-### DNS Resolution Failures
-
-**Symptoms**:
-- `nslookup api.github.com` fails
-- Logs show "Name or service not known"
-- Cannot connect to external services
-
-**Quick Fix**:
-```bash
-# Test DNS resolution
-nslookup api.github.com
-dig api.github.com +short
-host api.github.com
-
-# Check system DNS configuration
-cat /etc/resolv.conf
-
-# Test alternative DNS
-nslookup -server 8.8.8.8 api.github.com
-
-# Flush DNS cache
-sudo systemctl restart systemd-resolved
-```
-
-**Resolution**:
-1. Update `/etc/resolv.conf` with reliable DNS servers
-2. Configure fallback DNS servers
-3. Implement DNS retry logic in code
-4. Use Docker/Kubernetes DNS services
-
-### Connection Timeout
-
-**Symptoms**:
-- `curl https://api.github.com` times out
-- Logs show "Connection timed out" after 30+ seconds
-- Network latency is high
-
-**Quick Fix**:
-```bash
-# Test connectivity with timeout
-curl -m 10 -v https://api.github.com
-
-# Check network path
-mtr -r -c 20 api.github.com
-
-# Test from different network
-sssh different_host "curl https://api.github.com"
-
-# Increase timeout temporarily
-export CURL_TIMEOUT=60
-```
-
-**Resolution**:
-1. Increase HTTP timeout settings
-2. Implement exponential backoff for retries
-3. Check network firewall rules
-4. Optimize network configuration
-
-### SSL/TLS Certificate Issues
-
-**Symptoms**:
-- "SSL certificate problem" errors
-- "certificate verify failed"
-- Handshake failures in logs
-
-**Quick Fix**:
-```bash
-# Test SSL connection
-openssl s_client -connect api.github.com:443
-
-# Check certificate validity
-curl -v --insecure https://api.github.com 2>&1 | grep -i certificate
-
-# Update CA certificates
-sudo update-ca-certificates
-
-# Check system time (common SSL error cause)
-date
-timedatectl
-```
-
-**Resolution**:
-1. Update system CA certificates
-2. Verify system time is correct
-3. Add certificate pinning if needed
-4. Update certificate bundle in container images
-
----
-
-## Section 3: Configuration Issues
-
-### Missing or Invalid GitHub Token
-
-**Symptoms**:
-- 401 Unauthorized responses
-- "Bad credentials" in API response
-- $GITHUB_TOKEN is empty or invalid
-
-**Quick Fix**:
-```bash
-# Check token
-echo "Token length: $(echo $GITHUB_TOKEN | wc -c)"
-echo "Token value: ${GITHUB_TOKEN:0:10}..." # Show only first 10 chars
-
-# Validate token
+# 3. Test token validity
 curl -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/user
 
-# Check token scopes
+# 4. Check token permissions
 curl -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/user/repos
 
-# Generate new token if needed
-echo "Go to: https://github.com/settings/tokens"
+# 5. Check for special characters in token
+echo $GITHUB_TOKEN | od -c | head -5
 ```
 
-**Resolution**:
-1. Generate new GitHub personal access token
-2. Set required scopes (repo, read:user, read:org)
-3. Store token securely (not in code)
-4. Implement token rotation policy
+**Recovery**:
+- Generate new token on GitHub
+- Update token: `export GITHUB_TOKEN=<new-token>`
+- Verify scopes (repo, read:org, etc.)
+- Test connectivity
 
-### Missing Configuration Files
+### Symptom 5: Rate Limited (429 Errors)
 
-**Symptoms**:
-- "Config file not found" errors
-- Task cannot start
-- Logs show missing required settings
+**Root Cause**: Too many API requests
 
-**Quick Fix**:
+**Diagnostic Steps**:
 ```bash
-# Check configuration paths
-echo "Config dir: ~/.config/task-runner"
-ls -la ~/.config/task-runner/
+# 1. Check rate limit status
+curl -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/rate_limit | jq
 
-echo "System config: /etc/task-runner/config.yaml"
-sudo ls -la /etc/task-runner/
+# 2. Watch rate limit usage
+watch -n 10 'curl -s -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/rate_limit | jq .rate_limit'
 
-# Check environment variables
-env | grep -i "task\|config"
+# 3. Count recent requests
+journalctl -u task-runner --since "1 hour ago" | grep api.github.com | wc -l
 
-# List required config keys
-grep -r "GetConfig\|EnvVar" src/ | grep -o '"[^"]*"' | sort -u
+# 4. Check for concurrent executions
+ps aux | grep task-runner | grep -v grep | wc -l
 ```
 
-**Resolution**:
-1. Create configuration files with required keys
-2. Use environment variables for sensitive data
-3. Implement configuration validation at startup
-4. Document all required configuration options
+**Recovery**:
+- Wait for rate limit reset (usually 1 hour)
+- Implement request caching
+- Add delays between requests: `sleep 1`
+- Use authenticated requests (higher limits)
+- Implement exponential backoff
 
----
+### Symptom 6: DNS Resolution Failure
 
-## Section 4: Log Analysis
+**Root Cause**: Cannot resolve api.github.com hostname
 
-### How to Find Relevant Errors
-
+**Diagnostic Steps**:
 ```bash
-# Search for errors by type
-journalctl -u task-runner -p err
-journalctl -u task-runner -p warning
+# 1. Test DNS resolution
+nslookup api.github.com
+dig api.github.com
+host api.github.com
 
-# Search for specific error messages
-grep -r "ERROR\|FATAL\|PANIC" /var/log/task-runner/
+# 2. Check nameserver configuration
+cat /etc/resolv.conf
 
-# Search for task ID in logs
-journalctl | grep "0ec812aa-60b5-4bce-b46a-0d78ed6b0d90"
+# 3. Try different nameserver
+nslookup api.github.com 8.8.8.8
 
-# Get logs with timestamps
-journalctl -u task-runner --since "2024-01-01 00:00:00" --until "2024-01-01 01:00:00"
+# 4. Check for DNS cache issues
+sudo systemctl status systemd-resolved
+sudo resolvectl status
 
-# Follow live logs
-journalctl -u task-runner -f
+# 5. Test IP connectivity directly
+curl -v https://140.82.113.6  # GitHub IP (may vary)
 ```
 
-### Common Error Patterns
+**Recovery**:
+- Update nameservers: Edit `/etc/resolv.conf`
+- Restart DNS resolver: `sudo systemctl restart systemd-resolved`
+- Flush DNS cache: `sudo resolvectl flush-caches`
+- Test with alternate DNS: `echo nameserver 8.8.8.8 | sudo tee /etc/resolv.conf`
 
+### Symptom 7: Disk Space Full
+
+**Root Cause**: No space left on device
+
+**Diagnostic Steps**:
 ```bash
-# Network errors
-grep -i "network\|connection\|timeout" *.log
+# 1. Check disk usage
+df -h
+df -i  # inode usage
 
-# Memory errors
-grep -i "out of memory\|allocation\|heap" *.log
+# 2. Find large files
+du -sh /* | sort -hr
+find / -type f -size +1G
 
-# Authentication errors
-grep -i "unauthorized\|forbidden\|credentials" *.log
+# 3. Check specific directories
+du -sh /tmp /var/log /var/cache /home
 
-# File errors
-grep -i "file not found\|permission denied\|enoent" *.log
+# 4. Find recently modified files
+find / -type f -mtime -1 -size +100M
 ```
 
----
+**Recovery**:
+- Clean old logs: `find /var/log -type f -name "*.gz" -delete`
+- Clear cache: `rm -rf /var/cache/*`
+- Remove temp files: `rm -rf /tmp/*`
+- Compress logs: `gzip /var/log/*.log`
+- Archive and delete old data
 
-## Section 5: Advanced Debugging
-
-### Enable Verbose Logging
-
-```bash
-# Set log level to DEBUG
-export LOG_LEVEL=DEBUG
-export RUST_LOG=debug
-export RUST_BACKTRACE=1
-
-# Run task with verbose output
-task-runner run-task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90 --verbose --debug
-
-# Redirect all output to file
-task-runner run-task ... &> full-output.log
-```
-
-### Strace Analysis
+## Configuration Verification Checklist
 
 ```bash
-# Trace system calls
-strace -f -e trace=network,file -o strace.log \
-  task-runner run-task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90
+#!/bin/bash
+# Configuration Verification Script
 
-# Follow child processes
-strace -f -p <task_pid>
+echo "=== Environment Variables ==="
+echo "GITHUB_TOKEN: ${GITHUB_TOKEN:+SET}${GITHUB_TOKEN:-NOT SET}"
+echo "API_ENDPOINT: $API_ENDPOINT"
+echo "TASK_ID: $TASK_ID"
+echo "DEBUG: $DEBUG"
+echo "LOG_LEVEL: $LOG_LEVEL"
 
-# Analyze strace output
-grep "open\|read\|write\|connect" strace.log | head -50
+echo -e "\n=== System Resources ==="
+echo "Memory: $(free -h | awk '/^Mem:/ {print $3 "/" $2}')"
+echo "Disk: $(df -h / | awk 'NR==2 {print $3 "/" $2}')"
+echo "CPU: $(nproc) cores"
+echo "Load: $(uptime | awk -F'load average:' '{print $2}')"
+
+echo -e "\n=== Network Connectivity ==="
+echo "GitHub API: $(curl -s -o /dev/null -w '%{http_code}' https://api.github.com)"
+echo "DNS: $(nslookup api.github.com 2>/dev/null | grep -c 'Address')"
+echo "Gateway: $(netstat -r | grep default | wc -l)"
+
+echo -e "\n=== Authentication ==="
+token_status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/user)
+echo "Token Status: $token_status"
+
+echo -e "\n=== File Permissions ==="
+echo "Config readable: $([ -r ~/.config/app ] && echo 'YES' || echo 'NO')"
+echo "Log writable: $([ -w /var/log ] && echo 'YES' || echo 'NO')"
+echo "Cache writable: $([ -w /var/cache ] && echo 'YES' || echo 'NO')"
+
+echo -e "\n=== Process Status ==="
+ps aux | grep task-runner | grep -v grep || echo "No task-runner process found"
+
+echo -e "\nVerification complete."
 ```
 
-### GDB Debugging
+## Recovery Procedures
 
+### Procedure 1: Clean Restart
 ```bash
-# Attach to running process
-sudo gdb -p <task_pid>
+# 1. Stop task
+pkill -f task-runner
+sleep 2
 
-# Debug at crash
-ulimit -c unlimited
-run_task_command  # Will create core dump
-gdb task-runner core
+# 2. Clean temporary files
+rm -rf /tmp/task-*
+rm -rf ~/.cache/task-runner
 
-# Set breakpoints
-(gdb) break main.go:42
-(gdb) continue
-(gdb) print variable_name
-(gdb) backtrace
+# 3. Reset environment
+unset TASK_PID
+unset TASK_STATUS
+
+# 4. Restart
+task-runner run-task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90 --verbose
 ```
 
----
+### Procedure 2: Full System Reset
+```bash
+# 1. Stop all tasks
+sudo systemctl stop task-runner
 
-## Escalation Path
+# 2. Clear all state
+sudo rm -rf /var/lib/task-runner/*
+sudo rm -rf /var/cache/task-runner/*
 
-### Level 1: Self-Service (Try First)
-- Check Quick Diagnosis Flowchart
-- Review relevant section above
-- Implement suggested quick fixes
-- Verify resolution with task retry
-
-### Level 2: Team Lead
-- If simple fixes don't work
-- Need code review or architecture input
-- Contact: [team-lead]
-
-### Level 3: On-Call Engineer
-- If Level 2 cannot resolve
-- Critical production issue
-- Contact: [on-call-rotation]
-
-### Level 4: Infrastructure Team
-- If infrastructure/environment issue suspected
-- Network, storage, or compute problems
-- Contact: [infra-team]
-
----
-
-## Escalation Contact Information
-
-```
-Level 1: Self-Service (Documentation)
-Level 2: Team Lead - [contact-info]
-Level 3: On-Call - [slack-channel] #oncall
-Level 4: Infrastructure - [email]
+# 3. Restart service
+sudo systemctl start task-runner
+sudo systemctl status task-runner
 ```
 
----
+### Procedure 3: Emergency Recovery
+```bash
+# 1. Kill all stuck processes
+pkill -9 task-runner
 
-## Checklist for Complete Diagnosis
+# 2. Recover disk space
+sudo find /tmp -type f -mtime +7 -delete
+sudo journalctl --vacuum=1d
 
-- [ ] System resources verified (memory, disk, CPU)
-- [ ] Network connectivity confirmed
-- [ ] DNS resolution tested
-- [ ] GitHub API accessibility verified
-- [ ] GitHub token validity confirmed
-- [ ] Configuration files present and valid
-- [ ] Application logs reviewed
-- [ ] Error patterns identified
-- [ ] Root cause hypothesis formed
-- [ ] Reproducibility confirmed
-- [ ] Fix implemented and tested
-- [ ] Documentation updated
+# 3. Clear caches
+sync && echo 3 | sudo tee /proc/sys/vm/drop_caches
+
+# 4. Check system health
+fsck -n /
+dmesg | tail -20
+
+# 5. Restart
+sudo reboot
+```
+
+## When to Escalate
+
+Escalate to senior team if:
+- [ ] Issue persists after 30 minutes of troubleshooting
+- [ ] Unknown errors in logs (unclassified)
+- [ ] Multiple services affected
+- [ ] Data loss or corruption detected
+- [ ] Security issue suspected
+- [ ] Infrastructure change required
+
+**Escalation Contact**:
+- DevOps Lead: [contact]
+- Platform Team: [contact]
+- On-call Engineer: [contact]
+
+## References
+
+- GitHub API Documentation: https://docs.github.com/en/rest
+- Linux System Administration: https://linux.die.net/man/
+- Troubleshooting Guides: See INVESTIGATION_REPORT.md
+- Recovery Procedures: See REMEDIATION_PLAN.md
 
 ---
 
 **Last Updated**: 2024
-**Maintained By**: DevOps Team
-**Next Review**: [date]
+**Version**: 1.0
+**Maintainer**: DevOps Team
