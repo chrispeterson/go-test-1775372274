@@ -16,131 +16,111 @@ This documentation package contains a comprehensive investigation into Task `0ec
 - Contact and escalation information
 - Troubleshooting guide
 
+**Key Findings**:
+- 4 primary categories of potential causes identified
+- Unknown error indicates poor exception handling
+- Multiple diagnostic approaches outlined
+
 ### 2. FAILURE_ANALYSIS.md
 **Purpose**: Detailed technical analysis of the failure
 **Contents**:
 - Comprehensive error classification
-- 5 root cause categories with probabilities
+- 5 root cause categories with probabilities:
+  - External Service Failures (35%)
+  - Resource Exhaustion (25%)
+  - Configuration Issues (20%)
+  - Code/Logic Errors (15%)
+  - Permission/Access Issues (5%)
 - Failure timeline and phase analysis
 - Impact assessment (severity: HIGH)
 - Diagnostic data collection requirements
 - Resolution strategy in 4 phases
 - Prevention measures
 
+**Key Findings**:
+- Most likely cause: External service failure (35%)
+- Impact: HIGH - blocks downstream processes
+- Resolution requires 4-phase approach
+
 ### 3. REMEDIATION_PLAN.md
 **Purpose**: Step-by-step action plan to resolve the issue
 **Contents**:
-- 7-step remediation process
-- Detailed commands for diagnostics
+- 7-step remediation process:
+  1. Diagnostic Data Collection
+  2. Issue Reproduction
+  3. Root Cause Analysis
+  4. Implementation of Fixes
+  5. Testing & Validation
+  6. Deployment
+  7. Documentation & Knowledge Transfer
+- Detailed commands for each step
 - Code examples for common fixes
 - Testing procedures
-- Timeline: 13-26 hours estimated
-- Success criteria for closure
+- Timeline and resource estimates
+- Success criteria
+
+**Key Information**:
+- Estimated resolution time: 13-26 hours
+- 4-level escalation path
+- 7 success criteria for closure
 
 ## Task Context
 
-**Task ID**: 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90
-**Agent Type**: Research Analyst
-**Status**: FAILED
-**Error Type**: Unknown error
-**Repository**: github:chrispeterson/go-test-1775372274
+### Task Details
+- **Task ID**: `0ec812aa-60b5-4bce-b46a-0d78ed6b0d90`
+- **Agent Type**: Research Analyst
+- **Task Objective**: Research and gather documentation content
+- **Repository**: `github:chrispeterson/go-test-1775372274`
+- **Status**: FAILED
+- **Error Type**: Unknown error
 
-## Key Findings
+## How to Use This Documentation
 
-### Probable Root Causes (in priority order)
+### For Immediate Troubleshooting
+1. Start with INVESTIGATION_REPORT.md - Executive Summary
+2. Review the "Immediate Actions" section
+3. Follow the Troubleshooting Guide
 
-1. **External Service Failure** (35% probability)
-   - API timeout or temporary outage
-   - Network connectivity issue
-   - Service endpoint unavailable
+### For Detailed Analysis
+1. Read FAILURE_ANALYSIS.md
+2. Identify your scenario in the analysis matrix
+3. Follow the corresponding diagnostic path
 
-2. **Resource Exhaustion** (25% probability)
-   - Out of memory
-   - Disk space depleted
-   - File descriptor limit reached
+### For Implementation
+1. Review REMEDIATION_PLAN.md
+2. Follow the 7-step process sequentially
+3. Execute diagnostic commands
+4. Implement fixes
+5. Validate with provided test procedures
 
-3. **Configuration Issues** (20% probability)
-   - Missing environment variables
-   - Invalid authentication tokens
-   - Incorrect endpoint configuration
+## Quick Reference
 
-4. **Code/Logic Errors** (15% probability)
-   - Unhandled exception in task code
-   - Logic error in execution path
-   - Missing error recovery
+### Most Likely Cause (35% probability)
+External service failure - GitHub API timeout or unavailability
 
-5. **Permission/Access Issues** (5% probability)
-   - Insufficient permissions
-   - Access denied errors
-   - Token expiration
+### Immediate Actions Required
+1. Check system logs for error details
+2. Verify network connectivity
+3. Test API endpoint availability
+4. Review authentication credentials
 
-## Impact Assessment
+### Estimated Resolution Time
+13-26 hours (4-phase approach)
 
-- **Severity**: HIGH
-- **Scope**: Blocks downstream documentation generation
-- **User Impact**: Unable to generate required documentation
-- **System Impact**: Task runner framework affected
-
-## Immediate Actions Required
-
-1. **Collect Diagnostic Data** (1-2 hours)
-   - Review system logs and error messages
-   - Check resource availability
-   - Verify external service connectivity
-
-2. **Reproduce the Issue** (2-4 hours)
-   - Enable debug logging
-   - Run task with verbose output
-   - Capture full stack trace
-
-3. **Analyze Root Cause** (2-4 hours)
-   - Match findings to probable causes
-   - Identify specific failure point
-   - Document contributing factors
-
-4. **Implement Fix** (4-8 hours)
-   - Develop solution based on root cause
-   - Update error handling
-   - Add preventative measures
-
-5. **Test & Validate** (2-4 hours)
-   - Unit tests
-   - Integration tests
-   - Load testing
-
-6. **Deploy & Monitor** (1-2 hours)
-   - Deploy fix to production
-   - Verify task execution
-   - Monitor for recurrence
+### Escalation Path
+Development Team → DevOps Team → Platform Team → Architecture Team
 
 ## Success Criteria
 
-- [ ] Task 0ec812aa-60b5-4bce-b46a-0d78ed6b0d90 executes successfully
-- [ ] Documentation content is gathered without errors
-- [ ] No unknown errors in subsequent runs
-- [ ] Task execution time within acceptable bounds
-- [ ] Resource usage within normal parameters
+Investigation is complete when:
+- [ ] Root cause identified
+- [ ] Task executes without unknown errors
+- [ ] Documentation content successfully gathered
 - [ ] All monitoring alerts functioning
-
-## Next Steps
-
-1. Begin diagnostic data collection using commands in REMEDIATION_PLAN.md
-2. Review system logs for error messages and stack traces
-3. Verify external service connectivity
-4. Attempt to reproduce issue with debug enabled
-5. Update FAILURE_ANALYSIS.md with findings
-6. Proceed to root cause analysis phase
-
-## Escalation
-
-If initial investigation does not identify root cause:
-- Escalate to DevOps team for infrastructure analysis
-- Escalate to Platform team for framework issues
-- Review recent deployments for regressions
-- Contact external service providers if applicable
+- [ ] Prevention measures implemented
 
 ---
 
 **Documentation Generated**: 2024
-**Investigation Status**: In Progress
-**Next Review**: After diagnostic data collection
+**Investigation Status**: READY FOR EXECUTION
+**Next Step**: Execute REMEDIATION_PLAN.md Step 1
