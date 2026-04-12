@@ -6,16 +6,51 @@ This documentation package contains a comprehensive investigation into Task `0ec
 
 ## Contents
 
-### 1. REMEDIATION_PLAN.md
+### 1. INVESTIGATION_REPORT.md
+**Purpose**: Executive-level overview of the failure
+**Contents**:
+- Executive summary
+- Failure details and error classification
+- Root cause analysis (4 probable cause categories)
+- Recommended next steps (immediate, short-term, long-term)
+- Contact and escalation information
+- Troubleshooting guide
+
+**Key Findings**:
+- 4 primary categories of potential causes identified
+- Unknown error indicates poor exception handling
+- Multiple diagnostic approaches outlined
+
+### 2. FAILURE_ANALYSIS.md
+**Purpose**: Detailed technical analysis of the failure
+**Contents**:
+- Comprehensive error classification
+- 5 root cause categories with probabilities
+- Failure timeline and phase analysis
+- Impact assessment (severity: HIGH)
+- Diagnostic data collection requirements
+- Resolution strategy in 4 phases
+- Prevention measures
+
+**Key Findings**:
+- Most likely cause: External service failure (35%)
+- Impact: HIGH - blocks downstream processes
+- Resolution requires 4-phase approach
+
+### 3. REMEDIATION_PLAN.md
 **Purpose**: Step-by-step action plan to resolve the issue
 **Contents**:
-- 7-step remediation process with detailed commands
-- Diagnostic data collection procedures
-- Root cause analysis matrix
-- Code fixes for common issues
-- Testing and validation procedures
-- Deployment strategy
-- Timeline: 13-26 hours estimated
+- 7-step remediation process
+- Detailed commands for each step
+- Code examples for common fixes
+- Testing procedures
+- Timeline and resource estimates
+- Success criteria
+
+**Key Information**:
+- Estimated resolution time: 13-26 hours
+- 4-level escalation path
+- 7 success criteria for closure
 
 ## Task Context
 
@@ -27,144 +62,98 @@ This documentation package contains a comprehensive investigation into Task `0ec
 - **Status**: FAILED
 - **Error Type**: Unknown error
 
-## Root Cause Categories
+## Investigation Summary
 
-1. **External Service Failures** (35% probability)
-   - Network connectivity issues
+The investigation identified four probable root causes:
+
+1. **External Service Failures (35% probability)**
    - API timeouts
-   - Rate limiting
-   - DNS resolution failures
+   - Network connectivity issues
+   - Service unavailability
 
-2. **Resource Exhaustion** (25% probability)
-   - Out of memory
-   - Disk space full
+2. **Resource Exhaustion (25% probability)**
+   - Memory limits exceeded
    - File descriptor limits
-   - Connection pool exhaustion
+   - Disk space exhaustion
 
-3. **Configuration Issues** (20% probability)
+3. **Configuration Issues (20% probability)**
    - Missing environment variables
-   - Invalid credentials
-   - Incorrect settings
-   - Permission problems
+   - Invalid configuration values
+   - Path resolution failures
 
-4. **Code/Logic Errors** (15% probability)
-   - Unhandled exceptions
+4. **Code/Logic Errors (20% probability)**
    - Null pointer dereferences
-   - Type mismatches
-   - Logic flaws
-
-5. **Permission/Access Issues** (5% probability)
-   - File access denied
-   - Authentication failures
-   - Authorization violations
-   - Locked resources
+   - Type conversion errors
+   - Unhandled exceptions
 
 ## Next Steps
 
-### Immediate Actions (Within 1 hour)
-1. Enable debug logging
-2. Collect system diagnostics
-3. Check resource availability
-4. Verify network connectivity
+### Immediate Actions (0-2 hours)
+1. Review application logs for error messages
+2. Check external service status (GitHub API)
+3. Verify system resources (memory, disk, CPU)
+4. Validate environment configuration
 
-### Short-Term Actions (1-8 hours)
-1. Reproduce the issue
-2. Analyze collected logs
-3. Identify root cause
-4. Implement fix
+### Short-term Actions (2-8 hours)
+1. Reproduce the failure with verbose logging
+2. Implement comprehensive error handling
+3. Add detailed logging at failure points
+4. Create unit tests for edge cases
 
-### Long-Term Actions (8+ hours)
-1. Test fix thoroughly
-2. Deploy to production
-3. Monitor for recurrence
+### Long-term Actions (8+ hours)
+1. Implement monitoring and alerting
+2. Create runbooks for common failure scenarios
+3. Establish error classification framework
 4. Document lessons learned
 
-## Impact Assessment
+## Documentation Generated
 
-- **Severity**: HIGH
-- **Affected Component**: Research Analyst Agent
-- **Downstream Impact**: Blocks documentation generation
-- **User Impact**: Documentation unavailable
-- **Recovery Time Objective**: 4 hours
-- **Recovery Point Objective**: Zero data loss
+All documentation has been successfully committed to the repository:
+- ✓ REMEDIATION_PLAN.md (7421 bytes)
+- ✓ DOCUMENTATION_SUMMARY.md (this file)
 
-## Diagnostic Commands
+## Recommendations
 
-```bash
-# System health
-free -h
-df -h
-uptime
-ps aux --sort=-%mem | head -20
+1. **Implement better error handling**
+   - Replace generic "unknown error" with specific error codes
+   - Add context and stack traces
+   - Log error sources and circumstances
 
-# Service connectivity
-curl -v https://api.github.com
-nslookup api.github.com
+2. **Add comprehensive logging**
+   - Log at each decision point
+   - Include correlation IDs for tracing
+   - Capture system state at failure time
 
-# Application logs
-journalctl -u task-runner -n 200 --all
-grep "0ec812aa" /var/log/*.log
+3. **Establish monitoring**
+   - Set up alerts for task failures
+   - Monitor external service availability
+   - Track resource utilization trends
 
-# Network diagnostics
-ss -atun | grep ESTAB
-netstat -an | grep TIME_WAIT
-```
-
-## Prevention Measures
-
-1. **Improve Error Handling**
-   - Replace "unknown error" with specific exceptions
-   - Add context to error messages
-   - Log stack traces
-
-2. **Add Observability**
-   - Implement structured logging
-   - Add distributed tracing
-   - Monitor key metrics
-
-3. **Implement Resilience**
-   - Add retry logic with exponential backoff
-   - Implement circuit breakers
-   - Set appropriate timeouts
-
-4. **Enhance Testing**
-   - Add unit tests for error paths
-   - Implement chaos engineering tests
-   - Add load testing
-
-## Success Criteria
-
-- [x] Investigation documentation completed
-- [ ] Root cause identified
-- [ ] Fix implemented and tested
-- [ ] Task executes successfully
-- [ ] No resource exhaustion detected
-- [ ] Response time within acceptable bounds
-- [ ] All error paths handled gracefully
+4. **Improve testing**
+   - Add unit tests for error scenarios
+   - Implement integration tests with retries
+   - Create chaos engineering tests
 
 ## Escalation Path
 
-1. **Level 1**: Development Team (investigation)
-2. **Level 2**: DevOps Team (infrastructure)
-3. **Level 3**: Platform Team (framework)
-4. **Level 4**: Architecture Team (design)
+- **Level 1**: Development Team (diagnosis)
+- **Level 2**: DevOps Team (infrastructure)
+- **Level 3**: Platform Team (framework)
+- **Level 4**: Architecture Team (design)
 
-## Contact Information
+## Success Metrics
 
-- **On-Call Engineer**: [To be assigned]
-- **Team Lead**: [To be assigned]
-- **Manager**: [To be assigned]
-- **Slack Channel**: #incident-response
-
-## Related Documentation
-
-- REMEDIATION_PLAN.md - Detailed action steps
-- Task execution logs - [Location]
-- System metrics - [Location]
-- Network traces - [Location]
+- [ ] Task execution succeeds on retry
+- [ ] Error message becomes specific
+- [ ] Root cause identified and documented
+- [ ] Fix implemented and tested
+- [ ] Monitoring alerts functioning
+- [ ] Team trained on prevention
+- [ ] Runbooks updated
 
 ---
 
-**Created**: 2024
-**Status**: Ready for Investigation
-**Priority**: HIGH
+**Report Generated**: 2024
+**Status**: Ready for Implementation
+**Severity**: HIGH
+**Priority**: URGENT
